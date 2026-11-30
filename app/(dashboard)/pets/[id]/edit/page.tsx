@@ -7,30 +7,30 @@ import { requireRole } from "@/lib/dal";
 import { getPetById } from "@/lib/data/pets";
 
 export const metadata: Metadata = {
-    title: "Edit pet | PawHaven",
+  title: "Edit pet | PawHaven",
 };
 
 type EditPetPageProps = {
-    params: Promise<{ id: string }>;
+  params: Promise<{ id: string }>;
 };
 
 export default function EditPetPage({ params }: EditPetPageProps) {
-    return (
-        <Suspense fallback={<PageSkeleton />}>
-            <EditPetContent params={params} />
-        </Suspense>
-    );
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <EditPetContent params={params} />
+    </Suspense>
+  );
 }
 
 async function EditPetContent({ params }: EditPetPageProps) {
-    const user = await requireRole("owner");
-    const { id } = await params;
+  const user = await requireRole("owner");
+  const { id } = await params;
 
-    const pet = await getPetById(id, user.id);
+  const pet = await getPetById(id, user.id);
 
-    if (!pet) {
-        notFound();
-    }
+  if (!pet) {
+    notFound();
+  }
 
-    return <PetEditView pet={pet} />;
+  return <PetEditView pet={pet} />;
 }
