@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import type { FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { FormEvent, KeyboardEvent } from "react";
 import type { Client } from "@/lib/data/clients";
 
 type ClientsViewProps = {
@@ -19,15 +20,74 @@ function getInitials(name: string) {
     .toUpperCase();
 }
 
+function handleDialogKeyDown(
+  event: KeyboardEvent<HTMLElement>,
+  closeDialog: () => void,
+) {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeDialog();
+    return;
+  }
+
+  if (event.key !== "Tab") return;
+
+  const focusableElements = event.currentTarget.querySelectorAll<HTMLElement>(
+    'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+  );
+
+  const firstElement = focusableElements[0];
+  const lastElement = focusableElements[focusableElements.length - 1];
+
+  if (!firstElement || !lastElement) return;
+
+  if (event.shiftKey && document.activeElement === firstElement) {
+    event.preventDefault();
+    lastElement.focus();
+  } else if (!event.shiftKey && document.activeElement === lastElement) {
+    event.preventDefault();
+    firstElement.focus();
+  }
+}
+
 export function ClientsView({
   clients,
   totalClients,
   totalPets,
 }: ClientsViewProps) {
-  const [clientList, setClientList] = useState(clients);
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
+
+  // Modal accessibility references
+  const detailsDialogRef = useRef<HTMLElement>(null);
+  const editDialogRef = useRef<HTMLElement>(null);
+
+  const detailsTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const editTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  // Move focus into each modal when it opens.
+  useEffect(() => {
+    if (selectedClient) {
+      const firstFocusable =
+        detailsDialogRef.current?.querySelector<HTMLElement>(
+          'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        );
+
+      (firstFocusable ?? detailsDialogRef.current)?.focus();
+    }
+  }, [selectedClient]);
+
+  useEffect(() => {
+    if (editingClient) {
+      const firstFocusable = editDialogRef.current?.querySelector<HTMLElement>(
+        'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      );
+
+      (firstFocusable ?? editDialogRef.current)?.focus();
+    }
+  }, [editingClient]);
 
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
@@ -37,28 +97,42 @@ export function ClientsView({
   const filteredClients = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    if (!query) return clientList;
+    if (!query) return clients;
 
-    return clientList.filter(
+    return clients.filter(
       (client) =>
         client.name.toLowerCase().includes(query) ||
         client.email.toLowerCase().includes(query),
     );
-  }, [search, clientList]);
+  }, [search, clients]);
 
   // Open edit modal
-  function handleEdit(client: Client) {
+  function handleEdit(client: Client, trigger: HTMLButtonElement) {
+    editTriggerRef.current = trigger;
+
     setEditingClient(client);
     setEditName(client.name);
     setEditPhone(client.phone || "");
     setError("");
   }
-
   // Close edit modal
   function closeEditModal() {
     if (saving) return;
+
     setEditingClient(null);
     setError("");
+
+    requestAnimationFrame(() => {
+      editTriggerRef.current?.focus();
+    });
+  }
+
+  function closeDetailsModal() {
+    setSelectedClient(null);
+
+    requestAnimationFrame(() => {
+      detailsTriggerRef.current?.focus();
+    });
   }
 
   // Save changes
@@ -95,17 +169,16 @@ export function ClientsView({
         ...data.client,
       };
 
-      setClientList((previousClients) =>
-        previousClients.map((client) =>
-          client.id === updatedClient.id ? updatedClient : client,
-        ),
-      );
-
       setSelectedClient((previous) =>
         previous?.id === updatedClient.id ? updatedClient : previous,
       );
 
       setEditingClient(null);
+      router.refresh();
+
+      requestAnimationFrame(() => {
+        editTriggerRef.current?.focus();
+      });
     } catch (err) {
       setError(
         err instanceof Error
@@ -239,7 +312,10 @@ export function ClientsView({
                     <div className="flex items-center gap-4">
                       <button
                         type="button"
-                        onClick={() => setSelectedClient(client)}
+                        onClick={(event) => {
+                          detailsTriggerRef.current = event.currentTarget;
+                          setSelectedClient(client);
+                        }}
                         className="font-semibold text-primary-700 hover:underline dark:text-primary-300"
                       >
                         View details
@@ -247,7 +323,9 @@ export function ClientsView({
 
                       <button
                         type="button"
-                        onClick={() => handleEdit(client)}
+                        onClick={(event) =>
+                          handleEdit(client, event.currentTarget)
+                        }
                         className="font-semibold text-accent-700 hover:underline dark:text-accent-300"
                       >
                         Edit
@@ -289,7 +367,10 @@ export function ClientsView({
                   <div className="mt-3 flex items-center gap-4">
                     <button
                       type="button"
-                      onClick={() => setSelectedClient(client)}
+                      onClick={(event) => {
+                        detailsTriggerRef.current = event.currentTarget;
+                        setSelectedClient(client);
+                      }}
                       className="text-sm font-semibold text-primary-700 hover:underline dark:text-primary-300"
                     >
                       View details
@@ -297,7 +378,9 @@ export function ClientsView({
 
                     <button
                       type="button"
-                      onClick={() => handleEdit(client)}
+                      onClick={(event) =>
+                        handleEdit(client, event.currentTarget)
+                      }
                       className="text-sm font-semibold text-accent-700 hover:underline dark:text-accent-300"
                     >
                       Edit
@@ -334,13 +417,16 @@ export function ClientsView({
       {selectedClient && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
-          onClick={() => setSelectedClient(null)}
+          onClick={closeDetailsModal}
         >
           <section
+            ref={detailsDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="client-details-title"
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-slate-900"
+            tabIndex={-1}
+            onKeyDown={(event) => handleDialogKeyDown(event, closeDetailsModal)}
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl outline-none dark:bg-slate-900"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -353,7 +439,7 @@ export function ClientsView({
 
               <button
                 type="button"
-                onClick={() => setSelectedClient(null)}
+                onClick={closeDetailsModal}
                 aria-label="Close details"
                 className="rounded-lg px-3 py-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
@@ -401,7 +487,7 @@ export function ClientsView({
 
             <button
               type="button"
-              onClick={() => setSelectedClient(null)}
+              onClick={closeDetailsModal}
               className="mt-8 w-full rounded-lg bg-primary-700 px-4 py-3 font-semibold text-white transition hover:bg-primary-900"
             >
               Close
@@ -417,10 +503,13 @@ export function ClientsView({
           onClick={closeEditModal}
         >
           <section
+            ref={editDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="edit-client-title"
-            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-slate-900"
+            tabIndex={-1}
+            onKeyDown={(event) => handleDialogKeyDown(event, closeEditModal)}
+            className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl outline-none dark:bg-slate-900"
             onClick={(event) => event.stopPropagation()}
           >
             <div className="flex items-center justify-between">
