@@ -9,7 +9,10 @@ const CreatePetSchema = z.object({
   breed: z.string().trim().max(100).optional().or(z.literal("")),
   sex: z.enum(["male", "female", "unknown"]),
   dateOfBirth: z.iso.date().optional().or(z.literal("")),
-  weightKg: z.coerce.number().positive().max(999.99).optional(),
+  weightKg: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.union([z.coerce.number().positive().max(999.99), z.undefined()]),
+  ),
   notes: z.string().max(500).optional(),
 });
 
