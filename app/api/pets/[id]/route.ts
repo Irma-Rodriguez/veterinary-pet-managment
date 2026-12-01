@@ -4,59 +4,74 @@ import { getApiUser } from "@/lib/dal";
 import { sql } from "@/lib/db";
 
 const UpdatePetSchema = z.object({
-    name: z.string().trim().min(1).max(100).optional(),
+  name: z.string().trim().min(1).max(100).optional(),
 
-    species: z.enum(["dog", "cat", "bird", "rabbit", "other"]).optional(),
+  species: z.enum(["dog", "cat", "bird", "rabbit", "other"]).optional(),
 
-    breed: z.string().trim().max(100).nullable().optional(),
+  breed: z.string().trim().max(100).nullable().optional(),
 
-    sex: z.enum(["male", "female", "unknown"]).nullable().optional(),
+  sex: z.enum(["male", "female", "unknown"]).nullable().optional(),
 
-    dateOfBirth: z.preprocess(
-        (value) => value === "" ? null : value,
-        z.union([z.iso.date(), z.null()])
-    ).optional(),
+  dateOfBirth: z
+    .preprocess(
+      (value) => (value === "" ? null : value),
+      z.union([z.iso.date(), z.null()]),
+    )
+    .optional(),
 
-    weightKg: z.preprocess(
-        (value) => value === "" ? null : value,
-        z.union([
-            z.coerce.number().positive().max(999.99),
-            z.null()
-        ])
-    ).optional(),
+  weightKg: z
+    .preprocess(
+      (value) => (value === "" ? null : value),
+      z.union([z.coerce.number().positive().max(999.99), z.null()]),
+    )
+    .optional(),
 
-    notes: z.string().max(500).nullable().optional(),
+  notes: z.string().max(500).nullable().optional(),
 });
 
 export async function PATCH(
-    request: Request,
-    { params }: { params: Promise<{ id: string }> }
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
 ) {
-    try {
-        const auth = await getApiUser("owner");
+  try {
+    const auth = await getApiUser("owner");
 
-        if ("status" in auth) {
-            return NextResponse.json(
-                { error: "Unauthorized or insufficient permissions." },
-                { status: auth.status }
-            );
-        }
+    if ("status" in auth) {
+      return NextResponse.json(
+        { error: "Unauthorized or insufficient permissions." },
+        { status: auth.status },
+      );
+    }
 
-        const { id } = await params;
+    const { id } = await params;
 
-        const body: unknown = await request.json();
-        const parsed = UpdatePetSchema.safeParse(body);
+    if (!z.uuid().safeParse(id).success) {
+      return NextResponse.json({ error: "Pet not found." }, { status: 404 });
+    }
 
-        if (!parsed.success || Object.keys(parsed.data).length === 0) {
-            return NextResponse.json(
-                { error: "Please provide valid pet information." },
-                { status: 400 }
-            );
-        }
+    const body: unknown = await request.json();
+    const parsed = UpdatePetSchema.safeParse(body);
 
-        const data = parsed.data;
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: "Please check the pet information.",
+          fieldErrors: z.flattenError(parsed.error).fieldErrors,
+        },
+        { status: 400 },
+      );
+    }
 
-        const [pet] = await sql`
+    if (Object.keys(parsed.data).length === 0) {
+      return NextResponse.json(
+        { error: "Please provide at least one field to update." },
+        { status: 400 },
+      );
+    }
+
+    const data = parsed.data;
+
+    const [pet] = await sql`
             UPDATE pets
             SET
                 name = CASE WHEN ${data.name !== undefined}
@@ -86,63 +101,59 @@ export async function PATCH(
             RETURNING *
         `;
 
-        if (!pet) {
-            return NextResponse.json(
-                { error: "Pet not found." },
-                { status: 404 }
-            );
-        }
-
-        return NextResponse.json({ pet });
-
-    } catch (error) {
-        console.error("Update pet error:", error);
-
-        return NextResponse.json(
-            { error: "An unexpected error occurred while updating the pet." },
-            { status: 500 }
-        );
+    if (!pet) {
+      return NextResponse.json({ error: "Pet not found." }, { status: 404 });
     }
+
+    return NextResponse.json({ pet });
+  } catch (error) {
+    console.error("Update pet error:", error);
+
+    return NextResponse.json(
+      { error: "An unexpected error occurred while updating the pet." },
+      { status: 500 },
+    );
+  }
 }
 
 export async function DELETE(
-    _request: Request,
-    { params }: { params: Promise<{ id: string }> }
+  _request: Request,
+  { params }: { params: Promise<{ id: string }> },
 ) {
-    try {
-        const auth = await getApiUser("owner");
+  try {
+    const auth = await getApiUser("owner");
 
-        if ("status" in auth) {
-            return NextResponse.json(
-                { error: "Unauthorized or insufficient permissions." },
-                { status: auth.status }
-            );
-        }
+    if ("status" in auth) {
+      return NextResponse.json(
+        { error: "Unauthorized or insufficient permissions." },
+        { status: auth.status },
+      );
+    }
 
-        const { id } = await params;
+    const { id } = await params;
 
-        const [pet] = await sql`
+    if (!z.uuid().safeParse(id).success) {
+      return NextResponse.json({ error: "Pet not found." }, { status: 404 });
+    }
+
+    const [pet] = await sql`
             DELETE FROM pets
             WHERE id = ${id}
               AND owner_id = ${auth.user.id}
             RETURNING id
         `;
 
-        if (!pet) {
-            return NextResponse.json(
-                { error: "Pet not found." },
-                { status: 404 }
-            );
-        }
-
-        return NextResponse.json({ success: true });
-
-    } catch (error) {
-        console.error("Delete pet error:", error);
-
-        return NextResponse.json(
-            { error: "An unexpected error occurred while deleting the pet." },
-            { status: 500 }
-        );
+    if (!pet) {
+      return NextResponse.json({ error: "Pet not found." }, { status: 404 });
     }
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Delete pet error:", error);
+
+    return NextResponse.json(
+      { error: "An unexpected error occurred while deleting the pet." },
+      { status: 500 },
+    );
+  }
 }

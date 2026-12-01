@@ -17,13 +17,6 @@ export default function PetsPage() {
 
 async function PetsContent() {
   const user = await requireRole("owner");
-
-  console.log("CURRENT USER ID:", user.id);
-  console.log("CURRENT USER:", user);
-
   const pets = await getPetsByOwner(user.id);
-
-  console.log("PETS RESULT:", pets);
-
   return <PetsView initialPets={pets} />;
 }
