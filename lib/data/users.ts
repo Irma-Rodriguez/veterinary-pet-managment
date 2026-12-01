@@ -45,3 +45,22 @@ export async function createOwner(input: {
   `;
   return user;
 }
+
+export async function updateOwnerProfile(input: {
+  id: string;
+  email: string;
+  phone: string | null;
+}): Promise<User | null> {
+  const [user] = await sql<UserRow[]>`
+    UPDATE users
+    SET
+      email = ${input.email},
+      phone = ${input.phone},
+      updated_at = now()
+    WHERE id = ${input.id}
+      AND role = 'owner'
+    RETURNING id, name, email, phone, role, is_active
+  `;
+
+  return user ?? null;
+}

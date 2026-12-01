@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Pet } from "@/lib/definitions";
 import { PetCard } from "./PetCard";
@@ -12,10 +12,6 @@ type PetsViewProps = {
 
 export function PetsView({ initialPets }: PetsViewProps) {
     const router = useRouter();
-    const [pets, setPets] = useState(initialPets);
-    useEffect(() => {
-        setPets(initialPets);
-    }, [initialPets]);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [error, setError] = useState("");
     const [deletingPetId, setDeletingPetId] = useState<string | null>(null);
@@ -61,9 +57,7 @@ export function PetsView({ initialPets }: PetsViewProps) {
                 return;
             }
 
-            setPets((currentPets) =>
-                currentPets.filter((item) => item.id !== pet.id)
-            );
+            router.refresh();
         } catch {
             setError("Something went wrong. Please try again.");
         } finally {
@@ -127,13 +121,13 @@ export function PetsView({ initialPets }: PetsViewProps) {
                     </h2>
 
                     <span className="rounded-full bg-primary-100 px-3 py-1 text-sm font-semibold text-primary-800 dark:bg-primary-950 dark:text-primary-200">
-                        {pets.length} pets
+                        {initialPets.length} pets
                     </span>
                 </div>
 
-                {pets.length > 0 ? (
+                {initialPets.length > 0 ? (
                     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                        {pets.map((pet) => (
+                        {initialPets.map((pet) => (
                             <PetCard
                                 key={pet.id}
                                 pet={pet}
