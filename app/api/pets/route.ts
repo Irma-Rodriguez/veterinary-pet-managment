@@ -14,11 +14,12 @@ const CreatePetSchema = z.object({
     z.union([z.coerce.number().positive().max(999.99), z.undefined()]),
   ),
   notes: z.string().max(500).optional(),
+  ownerId: z.uuid().optional(),
 });
 
 export async function POST(request: Request) {
   try {
-    const auth = await getApiUser("owner");
+    const auth = await getApiUser("owner", "admin", "receptionist");
 
     if ("status" in auth) {
       return NextResponse.json(
@@ -41,6 +42,39 @@ export async function POST(request: Request) {
     }
 
     const data = parsed.data;
+    let ownerId: string;
+
+    if (auth.user.role === "owner") {
+      ownerId = auth.user.id;
+    } else {
+      if (!data.ownerId) {
+        return NextResponse.json(
+          {
+            error: "Please select a client.",
+            fieldErrors: {
+              ownerId: ["A client is required."],
+            },
+          },
+          { status: 400 },
+        );
+      }
+
+      const [client] = await sql<{ id: string }[]>`
+        SELECT id
+        FROM users
+        WHERE id = ${data.ownerId}
+          AND role = 'owner'
+      `;
+
+      if (!client) {
+        return NextResponse.json(
+          { error: "Client not found." },
+          { status: 404 },
+        );
+      }
+
+      ownerId = client.id;
+    }
 
     const [pet] = await sql`
       INSERT INTO pets (
@@ -54,7 +88,7 @@ export async function POST(request: Request) {
         notes
       )
       VALUES (
-        ${auth.user.id},
+        ${ownerId},
         ${data.name},
         ${data.species},
         ${data.breed || null},

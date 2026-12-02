@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { sql } from "@/lib/db";
-import type { Pet } from "@/lib/definitions";
+import type { AdminPet, Pet } from "@/lib/definitions";
 
 export async function getPetsByOwner(ownerId: string): Promise<Pet[]> {
   return sql<Pet[]>`
@@ -29,4 +29,17 @@ export async function getPetById(
   `;
 
   return pet ?? null;
+}
+
+export async function getAllPets(): Promise<AdminPet[]> {
+  return sql<AdminPet[]>`
+    SELECT
+      pets.*,
+      users.name AS owner_name,
+      users.email AS owner_email
+    FROM pets
+    INNER JOIN users
+      ON pets.owner_id = users.id
+    ORDER BY pets.created_at DESC
+  `;
 }

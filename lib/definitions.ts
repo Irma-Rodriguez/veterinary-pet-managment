@@ -51,6 +51,11 @@ export type Pet = {
   notes: string | null;
 };
 
+export type AdminPet = Pet & {
+  ownerName: string;
+  ownerEmail: string;
+};
+
 export type Veterinarian = {
   id: string;
   userId: string | null;
