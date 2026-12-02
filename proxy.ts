@@ -11,7 +11,7 @@ const PRIVATE_SECTIONS: { prefix: string; roles: Role[] | null }[] = [
   { prefix: "/appointments", roles: ["owner"] },
   { prefix: "/schedule", roles: ["vet"] },
   { prefix: "/front-desk", roles: ["receptionist"] },
-  { prefix: "/admin", roles: ["admin"] },
+  { prefix: "/admin", roles: ["admin", "receptionist"] },
   { prefix: "/clients", roles: ["admin", "receptionist"] },
   { prefix: "/profile", roles: null },
 ];

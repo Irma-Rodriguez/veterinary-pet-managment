@@ -3,13 +3,20 @@
 import { useState, type FormEvent } from "react";
 import type { Pet, Species } from "@/lib/definitions";
 
+type PetClient = {
+  id: string;
+  name: string;
+  email: string;
+};
+
 type PetFormProps = {
   pet?: Pet;
+  clients?: PetClient[];
   onSuccess: () => void;
   onCancel: () => void;
 };
 
-export function PetForm({ pet, onSuccess, onCancel }: PetFormProps) {
+export function PetForm({ pet, clients, onSuccess, onCancel, }: PetFormProps) {
   const isEditing = Boolean(pet);
 
   const petId = pet?.id;
@@ -35,6 +42,7 @@ export function PetForm({ pet, onSuccess, onCancel }: PetFormProps) {
       dateOfBirth: formData.get("dateOfBirth"),
       weightKg: formData.get("weightKg"),
       notes: formData.get("notes"),
+      ...(clients !== undefined && !isEditing ? { ownerId: formData.get("ownerId") } : {}),
     };
 
     try {
@@ -133,6 +141,41 @@ export function PetForm({ pet, onSuccess, onCancel }: PetFormProps) {
           ))}
         </div>
 
+        {clients !== undefined && !isEditing && (
+          <div>
+            <label
+              htmlFor="ownerId"
+              className="mb-1 block text-sm font-semibold"
+            >
+              Client / Pet Owner *
+            </label>
+
+            <select
+              id="ownerId"
+              name="ownerId"
+              required
+              defaultValue=""
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            >
+              <option value="" disabled>
+                Select a client
+              </option>
+
+              {clients.map((client) => (
+                <option key={client.id} value={client.id}>
+                  {client.name} ({client.email})
+                </option>
+              ))}
+            </select>
+
+            {fieldErrors.ownerId?.map((message) => (
+              <p key={message} className="mt-1 text-sm text-red-600">
+                {message}
+              </p>
+            ))}
+          </div>
+        )}
+        
         <div>
           <label htmlFor="breed" className="mb-1 block text-sm font-semibold">
             Breed
