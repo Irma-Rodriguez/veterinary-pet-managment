@@ -2,7 +2,30 @@
 
 A web application for managing pets, veterinarians, and appointments, built as the website of the fictional **PawHaven Veterinary Clinic**.
 
-Built with Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, and PostgreSQL.
+- **Live app**: _add the Vercel URL here after the first deployment_ (see [Deployment](#deployment))
+- **Repository**: https://github.com/Irma-Rodriguez/veterinary-pet-managment
+
+## What it does
+
+Pet owners usually keep their pets' records in different places and book vet visits by phone. PawHaven puts the clinic, its clients, and its staff in one app:
+
+| Role             | What they can do                                                                                                       |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Pet owner**    | Register, add and manage their pets, book appointments with the vet they prefer, and reschedule or cancel them         |
+| **Veterinarian** | See their daily schedule, review the pet's details and the owner's contact information, and complete visits with notes |
+| **Receptionist** | Manage clients and their information (front desk page in progress)                                                     |
+| **Admin**        | Manage staff accounts (in progress)                                                                                    |
+
+Anyone can visit the public home page to see the clinic's services, veterinarians, opening hours, and contact information.
+
+## Tech stack
+
+- **Next.js 16** (App Router, Cache Components, Route Handlers, `proxy.ts`), **React 19**, **TypeScript**
+- **PostgreSQL** with the [`postgres`](https://github.com/porsager/postgres) package (plain SQL, no ORM)
+- **Authentication**: custom, following the official Next.js authentication guide. Passwords are hashed with `bcryptjs`, and sessions are signed JWTs (`jose`) in `httpOnly` cookies. It does **not** use Auth.js or Clerk.
+- **Validation**: `zod`, on the server for every form and API route
+- **Styling**: Tailwind CSS v4 with the PawHaven design tokens (see [Design system](#design-system))
+- **Formatting and linting**: Prettier (`.prettierrc`) and ESLint (`eslint.config.mjs`)
 
 ## Getting Started
 
@@ -81,6 +104,56 @@ Open [http://localhost:3000](http://localhost:3000).
 4. As `owner@pawhaven.example`, open **Appointments** → **Book appointment**, choose a pet, a vet, and a date, then pick one of the free times.
 5. As `laura.ramirez@pawhaven.example`, open **My schedule**, go to yesterday (←), open Luna's appointment, and **Mark as completed** with some notes.
 
+## Deployment
+
+The app is deployed on **Vercel** with a **Neon** PostgreSQL database (both have free plans).
+
+### 1. Create the database on Neon
+
+1. Sign in at [neon.tech](https://neon.tech) and create a project (PostgreSQL 17, any region close to your users).
+2. Open **Connect**, turn on **Connection pooling**, and copy the connection string. It looks like `postgresql://USER:PASSWORD@ep-xxxx-pooler.REGION.aws.neon.tech/neondb?sslmode=require`. The `-pooler` part matters: `lib/db.ts` detects it and turns off prepared statements, which the pooler needs.
+
+### 2. Create the tables and demo data on Neon
+
+Run the seed **from your computer** against the Neon database. The variables you set in the terminal take priority over `.env.local`, so your local setup is not touched:
+
+```powershell
+# PowerShell (Windows)
+$env:POSTGRES_URL = "<your Neon pooled connection string>"
+$env:SEED_PASSWORD = "<demo password to share with graders>"
+npm run db:seed
+Remove-Item Env:POSTGRES_URL, Env:SEED_PASSWORD
+```
+
+```bash
+# Bash (macOS, Linux, Git Bash)
+POSTGRES_URL="<your Neon pooled connection string>" SEED_PASSWORD="<demo password>" npm run db:seed
+```
+
+It should print `Done: { users: 7, pets: 2, vets: 4, appointments: 4 }`. Use a demo password that is different from your personal passwords, because it will be shared with the graders.
+
+### 3. Deploy on Vercel
+
+1. Sign in at [vercel.com](https://vercel.com) with GitHub and click **Add New → Project**.
+2. Import `Irma-Rodriguez/veterinary-pet-managment`. The framework preset is detected as **Next.js**; keep the default build settings.
+3. **Before the first deploy**, open **Environment Variables** and add these for **Production** and **Preview**:
+
+   | Name             | Value                                                                                          |
+   | ---------------- | ---------------------------------------------------------------------------------------------- |
+   | `POSTGRES_URL`   | The Neon pooled connection string                                                              |
+   | `SESSION_SECRET` | A new value from `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
+
+   `SEED_PASSWORD` is not needed on Vercel; it is only used by the seed script. Without `POSTGRES_URL` the build fails with `POSTGRES_URL is not set`.
+
+4. Click **Deploy**. Every push to `main` deploys again automatically, and every pull request gets a preview URL.
+5. Add the production URL at the top of this README.
+
+### 4. Check the deployment
+
+- Open the home page, then `/login`, and sign in with a demo account.
+- As the owner, book an appointment. As Dr. Laura Ramírez, open **My schedule**.
+- In Chrome DevTools, run **Lighthouse** (mode: Navigation, device: Mobile) in an incognito window, and check **CSS Overview → Colors → Contrast issues**.
+
 ## Appointments
 
 Appointments follow these rules (User Stories 3 and 4). The server checks every rule; the UI only hides buttons.
@@ -140,6 +213,34 @@ Each role's start page after signing in (`HOME_BY_ROLE` in `lib/definitions.ts`)
 | vet          | `/schedule`    |
 | receptionist | `/front-desk`  |
 | admin        | `/admin/staff` |
+
+## API routes
+
+All routes are Route Handlers under `app/api/` and return JSON. Errors look like `{ message, fieldErrors? }`, with `401` when signed out, `403` for the wrong role, and `404` for records the user can't see.
+
+| Method | Endpoint                         | Who                      | Purpose                                       |
+| ------ | -------------------------------- | ------------------------ | --------------------------------------------- |
+| POST   | `/api/auth/register`             | Public                   | Create an owner account and sign in           |
+| POST   | `/api/auth/login`                | Public                   | Sign in (any role); returns the page to go to |
+| POST   | `/api/auth/logout`               | Signed in                | Sign out (plain form post, redirects to `/`)  |
+| GET    | `/api/veterinarians`             | Public                   | Active veterinarians                          |
+| GET    | `/api/appointments/availability` | owner, receptionist      | Free and taken times for a vet on a day       |
+| GET    | `/api/appointments`              | owner, vet, receptionist | Appointments the user can see                 |
+| POST   | `/api/appointments`              | owner, receptionist      | Book an appointment                           |
+| GET    | `/api/appointments/[id]`         | owner, vet, receptionist | One appointment                               |
+| PATCH  | `/api/appointments/[id]`         | owner, vet, receptionist | Reschedule, cancel, or complete               |
+
+Details of the appointment routes are in [Appointments](#appointments). The pets, clients, and profile routes are added by their own pull requests (#20, #21, #22) and should be listed here when they are merged.
+
+**Client → Route Handler → database example:** the booking form (`components/appointments/BookingForm.tsx`, a Client Component) calls `GET /api/appointments/availability` and `POST /api/appointments`; the handlers check the session with `getApiUser()`, apply the rules in `lib/appointments.ts`, and read or write PostgreSQL through `lib/data/appointments.ts`.
+
+## Design system
+
+- **Colors**: teal `primary-*` for main actions, orange `accent-*` used sparingly, `slate-*` neutrals, and sky/emerald/rose for appointment statuses. Defined as Tailwind v4 tokens in `app/globals.css`.
+- **Typography**: Nunito (`font-heading`) for headings and Inter (`font-sans`) for body text, loaded with `next/font`.
+- **Dark mode**: follows the system setting or the toggle in the header; every color has a `dark:` pair.
+- **Shared components**: `components/ui` (`Button`, `ButtonLink`, `FormField`), `components/layout` (`Logo`, headers, `Footer`, `ThemeToggle`), and `components/appointments` (`AppointmentCard`, `StatusBadge`, `BookingForm`, `DayPicker`).
+- **Accessibility**: labels on every field, `aria-invalid` and `aria-describedby` for errors, `role="alert"` for error messages, visible focus outlines, and touch targets of at least 44px.
 
 ## Building a new private page (for the team)
 
@@ -220,6 +321,18 @@ export async function GET() {
 - **Demo account says "Invalid email or password"**: the accounts use the `SEED_PASSWORD` that was set when you last ran `npm run db:seed`. If you changed it, run `npm run db:seed` again.
 - **Signing out on one device doesn't sign out the others**: sessions are stateless JWTs, so a copied token stays valid until it expires (7 days). Deactivating the user (`is_active = false`) blocks it right away; changing `SESSION_SECRET` signs everyone out.
 - **Build error about `cookies()` outside `<Suspense>`**: move the code that calls `requireRole()` into a component wrapped in `<Suspense>` (see "Building a new private page").
+- **Vercel build fails with `POSTGRES_URL is not set`**: add the variable in Vercel (Project Settings → Environment Variables) and redeploy.
+- **Sign-in works locally but not on Vercel**: check that `SESSION_SECRET` is set in Vercel and that the demo accounts were seeded on the Neon database.
+
+## Known issues and opportunities
+
+- **Front desk (User Story 5)** and **admin staff management (User Story 6)** are not built yet. Their start pages show what is coming. The appointments API already supports the receptionist role.
+- Until pull request #21 is merged, `main` still has an early `/clients` page that shows sample data and is not protected by sign-in.
+- Owners can only reschedule with the same veterinarian; changing the vet means canceling and booking again.
+- Veterinarians have no working-hours schedule of their own: every vet is bookable during all opening hours.
+- There are no email or SMS reminders, and no password reset.
+- Sign-in has no rate limiting, so repeated wrong passwords are not slowed down.
+- There are no automated tests in the repository yet; features were tested manually and with scripts during review.
 
 ## Team Members
 
