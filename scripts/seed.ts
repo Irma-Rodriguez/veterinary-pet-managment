@@ -62,8 +62,33 @@ function dayAt(days: number, hour: number) {
   return date;
 }
 
+// db:reset deletes every table, so it refuses to run unless it's clearly
+// pointed at a development database.
+function assertResetAllowed() {
+  const isProduction =
+    process.env.NODE_ENV === "production" ||
+    process.env.VERCEL_ENV === "production";
+  if (isProduction) {
+    console.error("db:reset is disabled in production. Nothing was deleted.");
+    process.exit(1);
+  }
+
+  // A remote database (e.g. Neon) could be the one the live site uses, so
+  // it also needs ALLOW_DB_RESET=true. Local databases don't.
+  const host = new URL(process.env.POSTGRES_URL!).hostname;
+  const isLocal = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(host);
+  if (!isLocal && process.env.ALLOW_DB_RESET !== "true") {
+    console.error(
+      `db:reset would delete ALL data in the remote database at "${host}". Nothing was deleted.\n` +
+        "If this is really a development database, run it again with ALLOW_DB_RESET=true.",
+    );
+    process.exit(1);
+  }
+}
+
 async function main() {
   if (reset) {
+    assertResetAllowed();
     console.log("Dropping all tables...");
     await sql`DROP TABLE IF EXISTS appointments, veterinarians, pets, users CASCADE`;
   }

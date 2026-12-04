@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Pet, User } from "@/lib/definitions";
 
+type FieldErrors = { email?: string[]; phone?: string[] };
+
 type ProfileViewProps = {
   initialUser: User;
   initialPets: Pet[];
@@ -17,6 +19,7 @@ export function ProfileView({ initialUser, initialPets }: ProfileViewProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [success, setSuccess] = useState("");
 
   function handleCancel() {
@@ -24,12 +27,14 @@ export function ProfileView({ initialUser, initialPets }: ProfileViewProps) {
     setPhone(initialUser.phone ?? "");
     setIsEditing(false);
     setError("");
+    setFieldErrors({});
     setSuccess("");
   }
 
   async function handleSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    setFieldErrors({});
     setSuccess("");
     setIsSaving(true);
 
@@ -46,6 +51,7 @@ export function ProfileView({ initialUser, initialPets }: ProfileViewProps) {
 
       if (!response.ok) {
         setError(result.message || "Could not update your profile.");
+        setFieldErrors(result.errors ?? {});
         return;
       }
 
@@ -156,8 +162,20 @@ export function ProfileView({ initialUser, initialPets }: ProfileViewProps) {
                 maxLength={255}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
+                aria-invalid={fieldErrors.email ? true : undefined}
+                aria-describedby={
+                  fieldErrors.email ? "profile-email-error" : undefined
+                }
                 className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-200 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
+              {fieldErrors.email && (
+                <p
+                  id="profile-email-error"
+                  className="mt-1 text-sm text-red-700 dark:text-red-300"
+                >
+                  {fieldErrors.email[0]}
+                </p>
+              )}
             </div>
 
             <div>
@@ -174,8 +192,20 @@ export function ProfileView({ initialUser, initialPets }: ProfileViewProps) {
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
                 placeholder="Enter your phone number"
+                aria-invalid={fieldErrors.phone ? true : undefined}
+                aria-describedby={
+                  fieldErrors.phone ? "profile-phone-error" : undefined
+                }
                 className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-200 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
+              {fieldErrors.phone && (
+                <p
+                  id="profile-phone-error"
+                  className="mt-1 text-sm text-red-700 dark:text-red-300"
+                >
+                  {fieldErrors.phone[0]}
+                </p>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-3">
@@ -284,7 +314,9 @@ export function ProfileView({ initialUser, initialPets }: ProfileViewProps) {
                   <p className="text-slate-600 dark:text-slate-300">
                     <span className="font-semibold">Date of birth:</span>{" "}
                     {pet.dateOfBirth
-                      ? new Date(pet.dateOfBirth).toLocaleDateString()
+                      ? new Date(pet.dateOfBirth).toLocaleDateString("en-US", {
+                          timeZone: "UTC",
+                        })
                       : "Not provided"}
                   </p>
                 </div>

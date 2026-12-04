@@ -11,7 +11,14 @@ const profileSchema = z.object({
     .pipe(z.email({ error: "Enter a valid email address." })),
   phone: z.preprocess(
     (value) => (value === "" ? null : value),
-    z.string().trim().max(20).nullable(),
+    z
+      .string()
+      .trim()
+      .max(20, { error: "Phone must be 20 characters or less." })
+      .regex(/^[0-9+()\-\s]*$/, {
+        error: "Use only numbers, spaces, and + ( ) -",
+      })
+      .nullable(),
   ),
 });
 
@@ -32,7 +39,7 @@ export async function PATCH(request: Request) {
     return Response.json(
       {
         message: "Please check your email and phone number.",
-        errors: validation.error.flatten().fieldErrors,
+        errors: z.flattenError(validation.error).fieldErrors,
       },
       { status: 400 },
     );
@@ -61,7 +68,10 @@ export async function PATCH(request: Request) {
       error.code === "23505"
     ) {
       return Response.json(
-        { message: "This email address is already in use." },
+        {
+          message: "This email address is already in use.",
+          errors: { email: ["This email address is already in use."] },
+        },
         { status: 409 },
       );
     }
