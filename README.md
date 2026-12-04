@@ -63,6 +63,8 @@ Running `db:seed` again is safe: it doesn't create duplicates. To delete **every
 npm run db:reset
 ```
 
+For safety, `db:reset` refuses to run in production (`NODE_ENV` or `VERCEL_ENV` set to `production`). With a remote database such as Neon it also asks for `ALLOW_DB_RESET=true`, so a shared or live database isn't wiped by accident. Local databases (`localhost`) don't need it.
+
 ### 4. Run the app
 
 ```bash
@@ -195,7 +197,7 @@ export async function GET() {
 - `main` is protected. Never push to it directly.
 - Create a branch per task: `feature/<short-name>` (e.g. `feature/pets-list`).
 - Open a Pull Request to `main`. At least one teammate reviews it before merging.
-- Before opening the PR, run `npm run lint` and `npm run build`.
+- Before opening the PR, run `npm run lint`, `npm test`, and `npm run build`.
 
 ## Scripts
 
@@ -204,6 +206,7 @@ export async function GET() {
 | `npm run dev`      | Start the development server             |
 | `npm run build`    | Build for production                     |
 | `npm run lint`     | Run ESLint                               |
+| `npm test`         | Run the automated auth tests             |
 | `npm run format`   | Format all files with Prettier           |
 | `npm run db:seed`  | Create missing tables and load demo data |
 | `npm run db:reset` | Drop all tables, then seed again         |
@@ -215,6 +218,7 @@ export async function GET() {
 - **Password with special characters** (`@ : / # %`) in `POSTGRES_URL`: URL-encode them, for example `@` → `%40`.
 - **`SESSION_SECRET is missing or too short`**: add it to `.env.local` (step 2) and restart `npm run dev`.
 - **Demo account says "Invalid email or password"**: the accounts use the `SEED_PASSWORD` that was set when you last ran `npm run db:seed`. If you changed it, run `npm run db:seed` again.
+- **Signing out on one device doesn't sign out the others**: sessions are stateless JWTs, so a copied token stays valid until it expires (7 days). Deactivating the user (`is_active = false`) blocks it right away; changing `SESSION_SECRET` signs everyone out.
 - **Build error about `cookies()` outside `<Suspense>`**: move the code that calls `requireRole()` into a component wrapped in `<Suspense>` (see "Building a new private page").
 
 ## Team Members

@@ -35,6 +35,7 @@ export async function decrypt(
     });
     if (
       typeof payload.userId !== "string" ||
+      payload.userId.trim() === "" ||
       !ROLES.includes(payload.role as Role)
     ) {
       return null;
