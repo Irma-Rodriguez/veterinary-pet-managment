@@ -20,7 +20,10 @@ const GENERIC_LOGIN_ERROR = "Invalid email or password.";
 
 // Used when the email doesn't exist, so a wrong email takes as long as a
 // wrong password (doesn't reveal which emails are registered).
-const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 10);
+// Precomputed (bcrypt of "not-a-real-password", cost 10) so loading this
+// module doesn't run a slow synchronous hash.
+const DUMMY_HASH =
+  "$2b$10$har5k1Izjkq9RVJnjepJXuUnzRmBoIbJZAvMF8P1dq64MyyQ/8JCK";
 
 function zodFieldErrors(error: {
   issues: { path: PropertyKey[]; message: string }[];
