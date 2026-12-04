@@ -7,29 +7,21 @@ import { getAllPets } from "@/lib/data/pets";
 import { getClients } from "@/lib/data/clients";
 
 export const metadata: Metadata = {
-    title: "Pet Management | PawHaven",
+  title: "Pet Management | PawHaven",
 };
 
 export default function AdminPetsPage() {
-    return (
-        <Suspense fallback={<PageSkeleton />}>
-            <AdminPetsContent />
-        </Suspense>
-    );
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <AdminPetsContent />
+    </Suspense>
+  );
 }
 
 async function AdminPetsContent() {
-    await requireRole("admin", "receptionist");
+  await requireRole("admin", "receptionist");
 
-    const [pets, clients] = await Promise.all([
-        getAllPets(),
-        getClients(),
-    ]);
+  const [pets, clients] = await Promise.all([getAllPets(), getClients()]);
 
-    return (
-        <AdminPetsView
-            initialPets={pets}
-            clients={clients}
-        />
-    );
+  return <AdminPetsView initialPets={pets} clients={clients} />;
 }

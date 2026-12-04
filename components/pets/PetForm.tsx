@@ -16,7 +16,7 @@ type PetFormProps = {
   onCancel: () => void;
 };
 
-export function PetForm({ pet, clients, onSuccess, onCancel, }: PetFormProps) {
+export function PetForm({ pet, clients, onSuccess, onCancel }: PetFormProps) {
   const isEditing = Boolean(pet);
 
   const petId = pet?.id;
@@ -42,7 +42,9 @@ export function PetForm({ pet, clients, onSuccess, onCancel, }: PetFormProps) {
       dateOfBirth: formData.get("dateOfBirth"),
       weightKg: formData.get("weightKg"),
       notes: formData.get("notes"),
-      ...(clients !== undefined && !isEditing ? { ownerId: formData.get("ownerId") } : {}),
+      ...(clients !== undefined && !isEditing
+        ? { ownerId: formData.get("ownerId") }
+        : {}),
     };
 
     try {
@@ -72,6 +74,10 @@ export function PetForm({ pet, clients, onSuccess, onCancel, }: PetFormProps) {
       setLoading(false);
     }
   }
+
+  // Today in the user's time zone as YYYY-MM-DD (toISOString() uses UTC,
+  // which is already tomorrow in the evening in the Americas).
+  const todayLocal = () => new Date().toLocaleDateString("en-CA");
 
   const dateValue = pet?.dateOfBirth
     ? new Date(pet.dateOfBirth).toISOString().split("T")[0]
@@ -175,7 +181,7 @@ export function PetForm({ pet, clients, onSuccess, onCancel, }: PetFormProps) {
             ))}
           </div>
         )}
-        
+
         <div>
           <label htmlFor="breed" className="mb-1 block text-sm font-semibold">
             Breed
@@ -233,7 +239,7 @@ export function PetForm({ pet, clients, onSuccess, onCancel, }: PetFormProps) {
             id="dateOfBirth"
             name="dateOfBirth"
             type="date"
-            max={new Date().toISOString().split("T")[0]}
+            max={todayLocal()}
             defaultValue={dateValue}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
           />
