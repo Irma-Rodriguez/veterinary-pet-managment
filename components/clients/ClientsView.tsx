@@ -159,8 +159,12 @@ export function ClientsView({
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
+        // Show which field is wrong when the API sends field errors.
+        const fieldError = Object.values(data?.errors ?? {}).flat()[0];
         throw new Error(
-          data?.message || "Could not update client information.",
+          (typeof fieldError === "string" && fieldError) ||
+            data?.message ||
+            "Could not update client information.",
         );
       }
 
@@ -241,13 +245,6 @@ export function ClientsView({
                 Search and access client information.
               </p>
             </div>
-
-            <a
-              href="/register"
-              className="inline-flex items-center justify-center rounded-lg bg-primary-700 px-5 py-3 font-semibold text-white transition hover:bg-primary-900"
-            >
-              + New Client
-            </a>
           </div>
 
           {/* Search */}
@@ -591,7 +588,7 @@ export function ClientsView({
                 <input
                   id="edit-client-phone"
                   type="tel"
-                  maxLength={30}
+                  maxLength={20}
                   value={editPhone}
                   onChange={(event) => setEditPhone(event.target.value)}
                   placeholder="Enter phone number"
