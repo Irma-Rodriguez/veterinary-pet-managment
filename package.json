@@ -11,6 +11,7 @@
     "format:check": "prettier --check .",
     "test": "tsx --test tests/auth.test.ts",
     "db:seed": "tsx --env-file=.env.local scripts/seed.ts",
+    "db:demo": "tsx --env-file=.env.local scripts/demo-data.ts",
     "db:reset": "tsx --env-file=.env.local scripts/seed.ts --reset"
   },
   "dependencies": {
