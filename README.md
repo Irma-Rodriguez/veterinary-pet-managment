@@ -13,10 +13,10 @@ Pet owners usually keep their pets' records in different places and book vet vis
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | **Pet owner**    | Register, manage their pets and profile, book appointments with the vet they prefer, and reschedule or cancel them     |
 | **Veterinarian** | See their daily schedule, review the pet's details and the owner's contact information, and complete visits with notes |
-| **Receptionist** | Search and edit clients, manage every pet, and book appointments for clients (front desk page in progress)             |
-| **Admin**        | Manage clients and pets (staff management in progress)                                                                 |
+| **Receptionist** | See every vet's appointments for any day at the front desk, search and edit clients, and manage every pet              |
+| **Admin**        | See all staff accounts with each vet's upcoming workload, and manage clients and pets                                  |
 
-Anyone can visit the public home page to see the clinic's services, veterinarians, opening hours, and contact information.
+Anyone can visit the public home page to see the clinic's services, veterinarians (loaded from the database), opening hours, and contact information.
 
 ## Tech stack
 
@@ -346,7 +346,8 @@ export async function GET() {
 
 ## Known issues and opportunities
 
-- **Front desk (User Story 5)** and **admin staff management (User Story 6)** are not built yet. Their start pages show what is coming. The appointments API already supports the receptionist role.
+- The front desk shows the day's appointments read-only; booking, rescheduling, or canceling for a client from the front desk (User Story 5) is the next step. The appointments API already supports the receptionist role.
+- The admin staff page is read-only: creating and deactivating staff accounts (User Story 6) is not built yet.
 - Owners can only reschedule with the same veterinarian; changing the vet means canceling and booking again.
 - Veterinarians have no working-hours schedule of their own: every vet is bookable during all opening hours.
 - There are no email or SMS reminders, and no password reset.

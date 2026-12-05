@@ -82,6 +82,8 @@ export const services: {
   },
 ];
 
+// Initial veterinarians. `npm run db:seed` saves them to the database; the
+// app (home page, booking, schedules) reads them from the database.
 export const team = [
   {
     name: "Dr. Laura Ramírez",

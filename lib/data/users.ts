@@ -64,3 +64,28 @@ export async function updateOwnerProfile(input: {
 
   return user ?? null;
 }
+
+export type StaffMember = User & {
+  specialty: string | null;
+  upcomingAppointments: number | null;
+};
+
+// Every staff account (not owners). For vets, also their specialty and how
+// many scheduled appointments they have from now on.
+export async function listStaff(): Promise<StaffMember[]> {
+  return sql<StaffMember[]>`
+    SELECT u.id, u.name, u.email, u.phone, u.role, u.is_active,
+           v.specialty,
+           CASE WHEN v.id IS NULL THEN NULL ELSE (
+             SELECT count(*)::int FROM appointments a
+             WHERE a.veterinarian_id = v.id
+               AND a.status = 'scheduled'
+               AND a.scheduled_at >= now()
+           ) END AS upcoming_appointments
+    FROM users u
+    LEFT JOIN veterinarians v ON v.user_id = u.id
+    WHERE u.role <> 'owner'
+    ORDER BY array_position(ARRAY['admin', 'receptionist', 'vet']::text[], u.role::text),
+             u.name
+  `;
+}
