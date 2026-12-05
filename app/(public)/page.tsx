@@ -2,7 +2,8 @@ import Link from "next/link";
 import { StatusBadge } from "@/components/appointments/StatusBadge";
 import { PawIcon } from "@/components/layout/Logo";
 import { ButtonLink } from "@/components/ui/ButtonLink";
-import { clinic, services, team, type ServiceIcon } from "@/lib/clinic";
+import { clinic, services, type ServiceIcon } from "@/lib/clinic";
+import { listClinicVets } from "@/lib/data/veterinarians";
 
 const iconPaths: Record<ServiceIcon, React.ReactNode> = {
   stethoscope: (
@@ -116,7 +117,9 @@ const muted = "text-slate-600 dark:text-slate-400";
 const inlineLink =
   "font-semibold text-primary-700 underline-offset-4 hover:underline dark:text-primary-300";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const vets = await listClinicVets();
+
   return (
     <>
       {/* Hero */}
@@ -207,7 +210,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Team (static for now; will come from the veterinarians table) */}
+      {/* Team: active veterinarians from the database */}
       <section id="team" className="scroll-mt-20 bg-white dark:bg-slate-900">
         <div className="mx-auto max-w-6xl px-4 py-16 md:px-6">
           <div className="text-center">
@@ -217,9 +220,9 @@ export default function HomePage() {
             </p>
           </div>
           <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {team.map((vet) => (
+            {vets.map((vet) => (
               <li
-                key={vet.name}
+                key={vet.id}
                 className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-800 dark:bg-slate-950"
               >
                 <span
