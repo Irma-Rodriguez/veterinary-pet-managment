@@ -3,7 +3,10 @@ import type { Role } from "./definitions";
 // Dashboard navigation for each role.
 // When you build a new page (e.g. /appointments), add it here.
 export const NAV_BY_ROLE: Record<Role, { href: string; label: string }[]> = {
-  owner: [{ href: "/pets", label: "My pets" }],
+  owner: [
+    { href: "/pets", label: "My pets" },
+    { href: "/profile", label: "My Profile" },
+  ],
   vet: [{ href: "/schedule", label: "My schedule" }],
   receptionist: [
     { href: "/front-desk", label: "Front desk" },
