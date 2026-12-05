@@ -115,3 +115,65 @@ export const LoginSchema = z.object({
 
 export type RegisterInput = z.infer<typeof RegisterSchema>;
 export type LoginInput = z.infer<typeof LoginSchema>;
+
+// ---------- Appointments ----------
+
+// Appointment with the names shown in lists (joined from pets, users,
+// and veterinarians).
+export type AppointmentDetails = Appointment & {
+  petName: string;
+  petSpecies: Species;
+  ownerId: string;
+  ownerName: string;
+  ownerEmail: string;
+  ownerPhone: string | null;
+  veterinarianName: string;
+  veterinarianUserId: string | null;
+};
+
+// Database ids are UUIDs. Checking them first avoids a Postgres error
+// (500) when a URL contains something like /appointments/abc.
+export const IdSchema = z.uuid();
+
+export function isId(value: unknown): value is string {
+  return IdSchema.safeParse(value).success;
+}
+
+const reason = z
+  .string()
+  .trim()
+  .min(3, {
+    error: "Tell us the reason for the visit (at least 3 characters).",
+  })
+  .max(255, { error: "Reason must be 255 characters or less." });
+
+// scheduledAt is an ISO date-time chosen from the available slots,
+// e.g. "2026-12-01T17:30:00.000Z".
+const scheduledAt = z.iso.datetime({
+  offset: true,
+  error: "Choose a time from the list.",
+});
+
+export const BookAppointmentSchema = z.object({
+  petId: z.uuid({ error: "Choose one of your pets." }),
+  veterinarianId: z.uuid({ error: "Choose a veterinarian." }),
+  scheduledAt,
+  reason,
+});
+
+// PATCH /api/appointments/[id]: one action per request.
+export const UpdateAppointmentSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("reschedule"), scheduledAt }),
+  z.object({ action: z.literal("cancel") }),
+  z.object({
+    action: z.literal("complete"),
+    vetNotes: z
+      .string()
+      .trim()
+      .max(2000, { error: "Notes must be 2000 characters or less." })
+      .optional(),
+  }),
+]);
+
+export type BookAppointmentInput = z.infer<typeof BookAppointmentSchema>;
+export type UpdateAppointmentInput = z.infer<typeof UpdateAppointmentSchema>;

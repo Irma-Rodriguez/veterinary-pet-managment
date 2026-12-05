@@ -22,6 +22,26 @@ export const clinic = {
   ],
 } as const;
 
+// Booking rules. Appointment times are always shown in the clinic's time
+// zone, no matter where the user's browser is.
+export const CLINIC_TIME_ZONE = "America/Boise";
+export const SLOT_MINUTES = 30;
+
+// Opening hours per weekday (0 = Sunday), in minutes after midnight.
+// Must match `clinic.hours` above. `null` = closed.
+export const OPENING_HOURS: Record<
+  number,
+  { open: number; close: number } | null
+> = {
+  0: null,
+  1: { open: 8 * 60, close: 18 * 60 },
+  2: { open: 8 * 60, close: 18 * 60 },
+  3: { open: 8 * 60, close: 18 * 60 },
+  4: { open: 8 * 60, close: 18 * 60 },
+  5: { open: 8 * 60, close: 18 * 60 },
+  6: { open: 9 * 60, close: 13 * 60 },
+};
+
 export type ServiceIcon =
   "stethoscope" | "syringe" | "scalpel" | "tooth" | "skin" | "feather";
 

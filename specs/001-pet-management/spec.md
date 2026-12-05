@@ -31,6 +31,7 @@
 - Each user has exactly one role.
 - All roles sign in on the same `/login` page and are sent to their own start page after signing in.
 - Sign-in uses email and password.
+- Appointments use 30-minute slots during opening hours (Monday to Friday 8:00 AM to 6:00 PM, Saturday 9:00 AM to 1:00 PM, closed on Sunday). All times are shown in the clinic's time zone.
 
 ## User Scenarios & Testing _(mandatory)_
 

@@ -5,6 +5,7 @@ import type { Role } from "./definitions";
 export const NAV_BY_ROLE: Record<Role, { href: string; label: string }[]> = {
   owner: [
     { href: "/pets", label: "My pets" },
+    { href: "/appointments", label: "Appointments" },
     { href: "/profile", label: "My Profile" },
   ],
   vet: [{ href: "/schedule", label: "My schedule" }],

@@ -55,7 +55,7 @@ This creates the tables from [`db/schema.sql`](db/schema.sql) and these demo acc
 | `daniel.okafor@pawhaven.example` | vet                                    |
 | `mei.chen@pawhaven.example`      | vet                                    |
 | `sofia.martins@pawhaven.example` | vet                                    |
-| `owner@pawhaven.example`         | owner (with 2 pets and 3 appointments) |
+| `owner@pawhaven.example`         | owner (with 2 pets and 4 appointments) |
 
 Running `db:seed` again is safe: it doesn't create duplicates. To delete **everything** and start over (development only):
 
@@ -78,6 +78,47 @@ Open [http://localhost:3000](http://localhost:3000).
 1. Go to **Register** and create an account. You land on **My pets** as a pet owner.
 2. Sign out, then sign in with a demo account, e.g. `laura.ramirez@pawhaven.example` + `SEED_PASSWORD`. A vet lands on **My schedule**.
 3. While signed in as a vet, open `/pets`: you are sent back to `/schedule` (each role only sees its own pages).
+4. As `owner@pawhaven.example`, open **Appointments** → **Book appointment**, choose a pet, a vet, and a date, then pick one of the free times.
+5. As `laura.ramirez@pawhaven.example`, open **My schedule**, go to yesterday (←), open Luna's appointment, and **Mark as completed** with some notes.
+
+## Appointments
+
+Appointments follow these rules (User Stories 3 and 4). The server checks every rule; the UI only hides buttons.
+
+- **Slots**: 30 minutes, only during opening hours (Mon–Fri 8:00 AM–6:00 PM, Sat 9:00 AM–1:00 PM, Sun closed). Times are always in the **clinic's time zone** (`America/Boise`), set in `lib/clinic.ts`.
+- **No past times** and **no double booking**: a vet can't have two `scheduled` appointments at the same time. The database enforces it with a unique index, so even two people booking at the same second can't both succeed (the second one gets `409`).
+- Canceling an appointment frees its slot.
+
+| Action                   | owner         | vet                               | receptionist         |
+| ------------------------ | ------------- | --------------------------------- | -------------------- |
+| See                      | Own pets      | Assigned to them                  | All                  |
+| Book                     | Own pets      | ❌                                | Any owner's pet      |
+| Reschedule               | Own, upcoming | ❌                                | Any, upcoming        |
+| Cancel                   | Own, upcoming | Assigned to them                  | Any                  |
+| Complete (+ visit notes) | ❌            | Assigned to them, after it starts | Any, after it starts |
+
+| Piece                                | File                                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| Rules (who can do what, slot checks) | `lib/appointments.ts`                                                                             |
+| Database queries                     | `lib/data/appointments.ts`                                                                        |
+| Clinic time zone helpers             | `lib/time.ts`                                                                                     |
+| API                                  | `app/api/appointments/**`, `app/api/veterinarians`                                                |
+| Owner pages                          | `app/(dashboard)/appointments/**`                                                                 |
+| Vet pages                            | `app/(dashboard)/schedule/**`                                                                     |
+| Reusable UI                          | `components/appointments/*` (`AppointmentCard`, `BookingForm`, `AppointmentActions`, `DayPicker`) |
+
+**API** (all return JSON; errors look like `{ message, fieldErrors }`):
+
+| Method | Endpoint                                                         | Who                      | Notes                                                                                                               |
+| ------ | ---------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/veterinarians`                                             | Public                   | Active vets                                                                                                         |
+| GET    | `/api/appointments/availability?veterinarianId=&date=YYYY-MM-DD` | owner, receptionist      | Every slot of the day with `available: true/false`                                                                  |
+| GET    | `/api/appointments`                                              | owner, vet, receptionist | Owner: all of theirs. Vet/receptionist: add `?date=`; receptionist can also filter by `veterinarianId` and `status` |
+| POST   | `/api/appointments`                                              | owner, receptionist      | `{ petId, veterinarianId, scheduledAt, reason }`                                                                    |
+| GET    | `/api/appointments/[id]`                                         | owner, vet, receptionist | `404` if you can't see it                                                                                           |
+| PATCH  | `/api/appointments/[id]`                                         | owner, vet, receptionist | `{ action: "reschedule", scheduledAt }`, `{ action: "cancel" }`, or `{ action: "complete", vetNotes? }`             |
+
+**For the front desk (US5):** the API already supports the receptionist. Reuse `AppointmentCard`, `AppointmentActions` (pass `canComplete`), `DayPicker`, and `BookingForm` (`mode="book"`), and call `listAppointmentsBetween()` with `veterinarianId` / `status` filters.
 
 ## How authentication works
 

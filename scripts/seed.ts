@@ -11,6 +11,7 @@ import bcrypt from "bcryptjs";
 import { team } from "../lib/clinic";
 import { sql } from "../lib/db";
 import type { Role } from "../lib/definitions";
+import { addDays, clinicDate, clinicTimeToInstant, weekday } from "../lib/time";
 
 const reset = process.argv.includes("--reset");
 const seedPassword = process.env.SEED_PASSWORD;
@@ -54,12 +55,12 @@ async function upsertUser(
   return user.id;
 }
 
-// A date `days` from today at `hour`:00 (server local time).
-function dayAt(days: number, hour: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  date.setHours(hour, 0, 0, 0);
-  return date;
+// A clinic slot `days` from today at `hour`:00 clinic time, moved off
+// Sundays (closed). Hours 9 to 12 are open on every day the clinic opens.
+function slotAt(days: number, hour: number) {
+  let date = addDays(clinicDate(new Date()), days);
+  while (weekday(date) === 0) date = addDays(date, days < 0 ? -1 : 1);
+  return clinicTimeToInstant(date, hour * 60);
 }
 
 // db:reset deletes every table, so it refuses to run unless it's clearly
@@ -163,9 +164,11 @@ async function main() {
     await sql`
       INSERT INTO appointments (pet_id, veterinarian_id, booked_by, scheduled_at, reason, status, vet_notes)
       VALUES
-        (${luna.id}, ${vetIds[0]}, ${ownerId}, ${dayAt(1, 10)}, 'Annual checkup', 'scheduled', NULL),
-        (${milo.id}, ${vetIds[2]}, ${ownerId}, ${dayAt(3, 15)}, 'Itchy skin', 'scheduled', NULL),
-        (${milo.id}, ${vetIds[0]}, ${ownerId}, ${dayAt(-10, 9)}, 'Vaccines', 'completed',
+        (${luna.id}, ${vetIds[0]}, ${ownerId}, ${slotAt(1, 10)}, 'Annual checkup', 'scheduled', NULL),
+        (${milo.id}, ${vetIds[2]}, ${ownerId}, ${slotAt(3, 11)}, 'Itchy skin', 'scheduled', NULL),
+        -- Already started but not closed: lets a vet try "Mark as completed".
+        (${luna.id}, ${vetIds[0]}, ${ownerId}, ${slotAt(-1, 9)}, 'Limping on the back leg', 'scheduled', NULL),
+        (${milo.id}, ${vetIds[0]}, ${ownerId}, ${slotAt(-10, 9)}, 'Vaccines', 'completed',
          'Rabies and FVRCP vaccines given. Next dose in one year.')
     `;
   }
