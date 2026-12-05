@@ -34,7 +34,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    const auth = await getApiUser("owner");
+    const auth = await getApiUser("owner", "admin", "receptionist");
 
     if ("status" in auth) {
       return NextResponse.json(
@@ -96,7 +96,10 @@ export async function PATCH(
                     THEN ${data.notes ?? null} ELSE notes END
 
             WHERE id = ${id}
-              AND owner_id = ${auth.user.id}
+              AND (
+              ${auth.user.role !== "owner"}
+              OR owner_id = ${auth.user.id}
+            )
 
             RETURNING *
         `;

@@ -11,10 +11,12 @@ export const NAV_BY_ROLE: Record<Role, { href: string; label: string }[]> = {
   receptionist: [
     { href: "/front-desk", label: "Front desk" },
     { href: "/clients", label: "Clients" },
+    { href: "/admin/pets", label: "Pets" },
   ],
   admin: [
     { href: "/admin/staff", label: "Staff" },
     { href: "/clients", label: "Clients" },
+    { href: "/admin/pets", label: "Pets" },
   ],
 };
 
