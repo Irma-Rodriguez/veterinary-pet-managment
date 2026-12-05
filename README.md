@@ -2,7 +2,7 @@
 
 A web application for managing pets, veterinarians, and appointments, built as the website of the fictional **PawHaven Veterinary Clinic**.
 
-- **Live app**: _add the Vercel URL here after the first deployment_ (see [Deployment](#deployment))
+- **Live app**: https://pawhaven-wine-nine.vercel.app (demo accounts in [Try it](#5-try-it))
 - **Repository**: https://github.com/Irma-Rodriguez/veterinary-pet-managment
 
 ## What it does
@@ -11,10 +11,10 @@ Pet owners usually keep their pets' records in different places and book vet vis
 
 | Role             | What they can do                                                                                                       |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Pet owner**    | Register, add and manage their pets, book appointments with the vet they prefer, and reschedule or cancel them         |
+| **Pet owner**    | Register, manage their pets and profile, book appointments with the vet they prefer, and reschedule or cancel them     |
 | **Veterinarian** | See their daily schedule, review the pet's details and the owner's contact information, and complete visits with notes |
-| **Receptionist** | Manage clients and their information (front desk page in progress)                                                     |
-| **Admin**        | Manage staff accounts (in progress)                                                                                    |
+| **Receptionist** | Search and edit clients, manage every pet, and book appointments for clients (front desk page in progress)             |
+| **Admin**        | Manage clients and pets (staff management in progress)                                                                 |
 
 Anyone can visit the public home page to see the clinic's services, veterinarians, opening hours, and contact information.
 
@@ -80,7 +80,15 @@ This creates the tables from [`db/schema.sql`](db/schema.sql) and these demo acc
 | `sofia.martins@pawhaven.example` | vet                                    |
 | `owner@pawhaven.example`         | owner (with 2 pets and 4 appointments) |
 
-Running `db:seed` again is safe: it doesn't create duplicates. To delete **everything** and start over (development only):
+To fill the app with sample content (8 more clients, 13 pets, and 27 past, today's, and upcoming appointments across the four vets), run this after `db:seed`:
+
+```bash
+npm run db:demo
+```
+
+The sample clients also use `SEED_PASSWORD`, for example `maria.lopez@example.com`.
+
+Running `db:seed` or `db:demo` again is safe: they don't create duplicates. To delete **everything** and start over (development only):
 
 ```bash
 npm run db:reset
@@ -103,56 +111,61 @@ Open [http://localhost:3000](http://localhost:3000).
 3. While signed in as a vet, open `/pets`: you are sent back to `/schedule` (each role only sees its own pages).
 4. As `owner@pawhaven.example`, open **Appointments** → **Book appointment**, choose a pet, a vet, and a date, then pick one of the free times.
 5. As `laura.ramirez@pawhaven.example`, open **My schedule**, go to yesterday (←), open Luna's appointment, and **Mark as completed** with some notes.
+6. As `frontdesk@pawhaven.example`, open **Clients** to search and edit clients, and **Pets** to manage every pet.
+
+On the [live app](https://pawhaven-wine-nine.vercel.app) the same accounts work with the demo password shared in the course submission.
 
 ## Deployment
 
-The app is deployed on **Vercel** with a **Neon** PostgreSQL database (both have free plans).
+The live app runs on **Vercel** with a **Neon** PostgreSQL database (both on free plans): https://pawhaven-wine-nine.vercel.app
 
-### 1. Create the database on Neon
+### 1. Create the Vercel project and the database
 
-1. Sign in at [neon.tech](https://neon.tech) and create a project (PostgreSQL 17, any region close to your users).
-2. Open **Connect**, turn on **Connection pooling**, and copy the connection string. It looks like `postgresql://USER:PASSWORD@ep-xxxx-pooler.REGION.aws.neon.tech/neondb?sslmode=require`. The `-pooler` part matters: `lib/db.ts` detects it and turns off prepared statements, which the pooler needs.
+1. Sign in at [vercel.com](https://vercel.com) with GitHub and create a project for this repository. If you can't import the repository (only its owner can connect it), deploy from your computer with the CLI instead (step 3).
+2. In the project, open **Storage** → **Create Database** (or [vercel.com/marketplace/neon](https://vercel.com/marketplace/neon)) → **Neon** → plan **Free**.
+3. When connecting it to the project, use the **custom prefix `POSTGRES`** so Vercel creates `POSTGRES_URL`, which is the variable `lib/db.ts` reads. Leave "Create database branch for deployment" unchecked.
+4. In **Settings → Environment Variables**, add `SESSION_SECRET` for Production and Preview with a new value from `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
+
+`SEED_PASSWORD` is not needed on Vercel; it is only used by the seed scripts. `POSTGRES_URL` uses Neon's pooled connection (`-pooler` in the host); `lib/db.ts` detects it and turns off prepared statements.
 
 ### 2. Create the tables and demo data on Neon
 
-Run the seed **from your computer** against the Neon database. The variables you set in the terminal take priority over `.env.local`, so your local setup is not touched:
+Run the seed scripts **from your computer** against the Neon database. Copy `POSTGRES_URL` from the Neon page in Vercel (**Storage → your database → .env.local → Show secret**). The variables you set in the terminal take priority over `.env.local`, so your local setup is not touched:
 
 ```powershell
 # PowerShell (Windows)
-$env:POSTGRES_URL = "<your Neon pooled connection string>"
+$env:POSTGRES_URL = "<Neon POSTGRES_URL>"
 $env:SEED_PASSWORD = "<demo password to share with graders>"
 npm run db:seed
+npm run db:demo
 Remove-Item Env:POSTGRES_URL, Env:SEED_PASSWORD
 ```
 
 ```bash
 # Bash (macOS, Linux, Git Bash)
-POSTGRES_URL="<your Neon pooled connection string>" SEED_PASSWORD="<demo password>" npm run db:seed
+export POSTGRES_URL="<Neon POSTGRES_URL>" SEED_PASSWORD="<demo password>"
+npm run db:seed && npm run db:demo
+unset POSTGRES_URL SEED_PASSWORD
 ```
 
-It should print `Done: { users: 7, pets: 2, vets: 4, appointments: 4 }`. Use a demo password that is different from your personal passwords, because it will be shared with the graders.
+Use a demo password that is different from your personal passwords, because it is shared with the graders.
 
-### 3. Deploy on Vercel
+### 3. Deploy
 
-1. Sign in at [vercel.com](https://vercel.com) with GitHub and click **Add New → Project**.
-2. Import `Irma-Rodriguez/veterinary-pet-managment`. The framework preset is detected as **Next.js**; keep the default build settings.
-3. **Before the first deploy**, open **Environment Variables** and add these for **Production** and **Preview**:
+- **Connected to GitHub**: every push to `main` deploys to production, and every pull request gets a preview URL.
+- **From your computer** (Vercel CLI), from an up-to-date `main` with no local changes:
 
-   | Name             | Value                                                                                          |
-   | ---------------- | ---------------------------------------------------------------------------------------------- |
-   | `POSTGRES_URL`   | The Neon pooled connection string                                                              |
-   | `SESSION_SECRET` | A new value from `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` |
-
-   `SEED_PASSWORD` is not needed on Vercel; it is only used by the seed script. Without `POSTGRES_URL` the build fails with `POSTGRES_URL is not set`.
-
-4. Click **Deploy**. Every push to `main` deploys again automatically, and every pull request gets a preview URL.
-5. Add the production URL at the top of this README.
+  ```bash
+  npx vercel login
+  npx vercel link        # once: choose the existing project
+  npx vercel deploy --prod
+  ```
 
 ### 4. Check the deployment
 
 - Open the home page, then `/login`, and sign in with a demo account.
 - As the owner, book an appointment. As Dr. Laura Ramírez, open **My schedule**.
-- In Chrome DevTools, run **Lighthouse** (mode: Navigation, device: Mobile) in an incognito window, and check **CSS Overview → Colors → Contrast issues**.
+- Run [PageSpeed Insights](https://pagespeed.web.dev) (Mobile) on the live URL, or **Lighthouse** in Chrome DevTools (mode: Navigation, device: Mobile) in an incognito window without extensions. Also check **CSS Overview → Colors → Contrast issues**.
 
 ## Appointments
 
@@ -218,19 +231,25 @@ Each role's start page after signing in (`HOME_BY_ROLE` in `lib/definitions.ts`)
 
 All routes are Route Handlers under `app/api/` and return JSON. Errors look like `{ message, fieldErrors? }`, with `401` when signed out, `403` for the wrong role, and `404` for records the user can't see.
 
-| Method | Endpoint                         | Who                      | Purpose                                       |
-| ------ | -------------------------------- | ------------------------ | --------------------------------------------- |
-| POST   | `/api/auth/register`             | Public                   | Create an owner account and sign in           |
-| POST   | `/api/auth/login`                | Public                   | Sign in (any role); returns the page to go to |
-| POST   | `/api/auth/logout`               | Signed in                | Sign out (plain form post, redirects to `/`)  |
-| GET    | `/api/veterinarians`             | Public                   | Active veterinarians                          |
-| GET    | `/api/appointments/availability` | owner, receptionist      | Free and taken times for a vet on a day       |
-| GET    | `/api/appointments`              | owner, vet, receptionist | Appointments the user can see                 |
-| POST   | `/api/appointments`              | owner, receptionist      | Book an appointment                           |
-| GET    | `/api/appointments/[id]`         | owner, vet, receptionist | One appointment                               |
-| PATCH  | `/api/appointments/[id]`         | owner, vet, receptionist | Reschedule, cancel, or complete               |
+| Method | Endpoint                         | Who                        | Purpose                                       |
+| ------ | -------------------------------- | -------------------------- | --------------------------------------------- |
+| POST   | `/api/auth/register`             | Public                     | Create an owner account and sign in           |
+| POST   | `/api/auth/login`                | Public                     | Sign in (any role); returns the page to go to |
+| POST   | `/api/auth/logout`               | Signed in                  | Sign out (plain form post, redirects to `/`)  |
+| GET    | `/api/veterinarians`             | Public                     | Active veterinarians                          |
+| POST   | `/api/pets`                      | owner, receptionist, admin | Add a pet (staff choose the owner)            |
+| PATCH  | `/api/pets/[id]`                 | owner, receptionist, admin | Update a pet (owners only their own)          |
+| DELETE | `/api/pets/[id]`                 | owner                      | Delete one of the owner's pets                |
+| GET    | `/api/clients/[id]`              | receptionist, admin        | One client                                    |
+| PATCH  | `/api/clients/[id]`              | receptionist, admin        | Update a client's name and phone              |
+| PATCH  | `/api/profile`                   | owner                      | Update the signed-in owner's email and phone  |
+| GET    | `/api/appointments/availability` | owner, receptionist        | Free and taken times for a vet on a day       |
+| GET    | `/api/appointments`              | owner, vet, receptionist   | Appointments the user can see                 |
+| POST   | `/api/appointments`              | owner, receptionist        | Book an appointment                           |
+| GET    | `/api/appointments/[id]`         | owner, vet, receptionist   | One appointment                               |
+| PATCH  | `/api/appointments/[id]`         | owner, vet, receptionist   | Reschedule, cancel, or complete               |
 
-Details of the appointment routes are in [Appointments](#appointments). The pets, clients, and profile routes are added by their own pull requests (#20, #21, #22) and should be listed here when they are merged.
+Details of the appointment routes are in [Appointments](#appointments).
 
 **Client → Route Handler → database example:** the booking form (`components/appointments/BookingForm.tsx`, a Client Component) calls `GET /api/appointments/availability` and `POST /api/appointments`; the handlers check the session with `getApiUser()`, apply the rules in `lib/appointments.ts`, and read or write PostgreSQL through `lib/data/appointments.ts`.
 
@@ -302,15 +321,16 @@ export async function GET() {
 
 ## Scripts
 
-| Script             | What it does                             |
-| ------------------ | ---------------------------------------- |
-| `npm run dev`      | Start the development server             |
-| `npm run build`    | Build for production                     |
-| `npm run lint`     | Run ESLint                               |
-| `npm test`         | Run the automated auth tests             |
-| `npm run format`   | Format all files with Prettier           |
-| `npm run db:seed`  | Create missing tables and load demo data |
-| `npm run db:reset` | Drop all tables, then seed again         |
+| Script             | What it does                               |
+| ------------------ | ------------------------------------------ |
+| `npm run dev`      | Start the development server               |
+| `npm run build`    | Build for production                       |
+| `npm run lint`     | Run ESLint                                 |
+| `npm test`         | Run the automated auth tests               |
+| `npm run format`   | Format all files with Prettier             |
+| `npm run db:seed`  | Create missing tables and load demo data   |
+| `npm run db:demo`  | Add sample clients, pets, and appointments |
+| `npm run db:reset` | Drop all tables, then seed again           |
 
 ## Troubleshooting
 
@@ -327,12 +347,11 @@ export async function GET() {
 ## Known issues and opportunities
 
 - **Front desk (User Story 5)** and **admin staff management (User Story 6)** are not built yet. Their start pages show what is coming. The appointments API already supports the receptionist role.
-- Until pull request #21 is merged, `main` still has an early `/clients` page that shows sample data and is not protected by sign-in.
 - Owners can only reschedule with the same veterinarian; changing the vet means canceling and booking again.
 - Veterinarians have no working-hours schedule of their own: every vet is bookable during all opening hours.
 - There are no email or SMS reminders, and no password reset.
 - Sign-in has no rate limiting, so repeated wrong passwords are not slowed down.
-- There are no automated tests in the repository yet; features were tested manually and with scripts during review.
+- Automated tests (`npm test`) only cover validation and session tokens; the rest was tested manually and with scripts during review.
 
 ## Team Members
 
